@@ -2,7 +2,7 @@
 namespace cmdblocks
 
 /// Where blank lines go.
-@derive(Copy, std.Eq)
+@derive(Copy, Eq, Show)
 pub enum Spacing {
     Off
     /// Before each prompt.
@@ -12,7 +12,7 @@ pub enum Spacing {
 }
 
 /// What a row of the screen holds.
-@derive(Copy, std.Eq)
+@derive(Copy, Eq, Show)
 pub struct Row {
     /// It starts with a shell prompt.
     prompt: bool

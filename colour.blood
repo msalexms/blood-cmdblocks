@@ -2,7 +2,7 @@
 namespace cmdblocks
 
 /// `text[start..end]` goes in colour `colour` of the terminal, 0 to 15.
-@derive(Copy, std.Eq)
+@derive(Copy, Eq, Show)
 pub struct Tint {
     start: u64
     end: u64
