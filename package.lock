@@ -1,0 +1,12 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "highlight"
+      url: "https://github.com/msalexms/blood-highlight"
+      version: "0.1.1"
+      ref: "refs/tags/v0.1.1"
+      commit: "92ccf5a70035916613aa00f21acc9974698d3a6e"
+      hash: "blake3:3960ee2f7634c6b6035d3a1cdc724ceffd7ec02adf56b60535a5c8f136210ac0"
+    }
+  ]
+}

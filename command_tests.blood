@@ -1,0 +1,36 @@
+priv fn kind(line: str) -> str {
+    match cmdblocks.boundary(line) {
+        .Viewer(name) => "file ${name}",
+        .Prompt => "prompt",
+        .Output => "output",
+    }
+}
+
+test "finds the file shown after the prompts of Linux and Windows" {
+    assert kind("alice@server:~/src$$ cat main.py") == "file main.py"
+    assert kind("[root@server cfg]# tail -f -n 40 /var/log/service.log") == "file service.log"
+    assert kind("PS C:\\work> Get-Content -Tail 30 'C:\\My Config\\env file.yaml' -Wait") == "file env file.yaml"
+    assert kind("C:\\work>type src\\main.rs") == "file main.rs"
+    assert kind("$$ sudo /bin/head -n 5 ./Dockerfile | less") == "file Dockerfile"
+    assert kind("❯ cat a.json") == "file a.json"
+}
+
+test "tells other prompts from what is printed" {
+    assert kind("$$ echo cat main.rs") == "prompt"
+    assert kind("user@host:~$$") == "prompt"
+    assert kind("❯") == "prompt"
+    assert kind("# application settings") == "output"
+    assert kind("> quoted") == "output"
+    assert kind("costs 5$$ more") == "output"
+    assert kind("") == "output"
+    assert kind("ñandú → 100%") == "output"
+}
+
+test "a command that shows no file has none" {
+    assert cmdblocks.viewer_file("cat") is .None
+    assert cmdblocks.viewer_file("cat -n") is .None
+    assert cmdblocks.viewer_file("category x") is .None
+    assert cmdblocks.viewer_file("cat ''") is .Some(_)
+    assert cmdblocks.viewer_file("cat dir/") is .None
+    assert cmdblocks.viewer_file("GC -Encoding utf8 .\\a.ps1") == .Some("a.ps1")
+}

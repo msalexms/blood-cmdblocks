@@ -1,0 +1,81 @@
+/// Blank lines around the commands of a terminal, for the eye only: the text stays as it is.
+namespace cmdblocks
+
+/// Where blank lines go.
+@derive(Copy, std.Eq)
+pub enum Spacing {
+    Off
+    /// Before each prompt.
+    BetweenCommands
+    /// Before each prompt, and between a command and what it prints.
+    AroundCommands
+}
+
+/// What a row of the screen holds.
+@derive(Copy, std.Eq)
+pub struct Row {
+    /// It starts with a shell prompt.
+    prompt: bool
+    blank: bool
+    /// Its line goes on in the next row.
+    wraps: bool
+    /// More of a command typed in several lines.
+    continuation: bool
+}
+
+/// The row whose text is `text`. Whether it is a prompt is for the caller to say: shells differ.
+pub fn row_of(text: str, prompt: bool, wraps: bool) -> Row {
+    let t: str = text.trim()
+    Row { prompt, blank: t.is_empty(), wraps, continuation: t == ">" || t == ">>" || t.starts_with("> ") || t.starts_with(">> ") }
+}
+
+/// The line of the view where each row goes, with the blank ones left out. `last` is the last row
+/// in use, which always stays in view: when all don't fit, the first ones get negative numbers and
+/// go off the top, at most `room` of them, the lines that can still be scrolled back. Past that,
+/// the oldest commands lose their space. Rows after `last` may go past the end of the view.
+pub fn slots(rows: [Row], last: u64, room: u64, spacing: Spacing) -> Vec<i64> {
+    let gaps: Vec<bool> = []
+    let total: u64 = 0
+    let in_command: bool = false
+    for r in 0u64..rows.len {
+        let gap: bool = false
+        if r <= last && spacing != .Off {
+            let row: Row = rows[r]
+            if r > 0 {
+                let above: Row = rows[r - 1]
+                if !row.blank && !above.blank {
+                    let ended: bool = in_command && !above.wraps && !row.continuation
+                    gap = row.prompt || (ended && spacing == .AroundCommands)
+                }
+                in_command = row.prompt || (in_command && (above.wraps || row.continuation))
+            } else {
+                in_command = row.prompt
+            }
+        }
+        if gap { total += 1 }
+        gaps.push(gap)
+    }
+    let used: u64 = last + 1 + total
+    let over: u64 = if used > rows.len { used - rows.len } else { 0 }
+    let hidden: u64 = std.num.min(over, room)
+    let dropped: u64 = over - hidden
+    let at: i64 = 0i64 - hidden.to_i64()
+    let out: Vec<i64> = []
+    for gap in gaps {
+        if gap && dropped > 0 {
+            dropped -= 1
+        } else if gap {
+            at += 1i64
+        }
+        out.push(at)
+        at += 1i64
+    }
+    out
+}
+
+/// The row at line `line` of the view; a blank line belongs to the row above it.
+pub fn row_at(slots: [i64], line: i64) -> u64 {
+    let found: u64 = 0
+    for r in 0u64..slots.len { if slots[r] <= line { found = r } }
+    found
+}

@@ -1,0 +1,76 @@
+priv fn at(tints: Vec<cmdblocks.Tint>, i: u64) -> u8 {
+    for one in tints { if one.start <= i && i < one.end { return one.colour } }
+    255u8
+}
+
+priv fn colour_in(text: str, part: str) -> u8 {
+    let i: u64 = 0u64
+    while i < text.len() && !std.text.matches_at(text, i, part) { i += 1u64 }
+    at(cmdblocks.line_tints(text), i)
+}
+
+test "keys, strings, numbers and values of JSON" {
+    let text: str = "  {\"á\":\"a\\\"b\", \"n\":-4.2e3,\"ok\":true}"
+    assert colour_in(text, "á") == 6u8
+    assert colour_in(text, "b\"") == 2u8
+    assert colour_in(text, "-4") == 3u8 && colour_in(text, "e3") == 3u8
+    assert colour_in(text, "true") == 5u8
+    assert colour_in("  -3.5", "-") == 3u8
+    assert colour_in("   false,", "f") == 5u8
+    assert colour_in("end\", \"count\": 3}", "3") == 3u8
+}
+
+test "levels, times and fields of a log" {
+    let text: str = "12:30:00 [ERROR] code=500 WARN"
+    assert colour_in(text, "12") == 4u8 && colour_in(text, "ERROR") == 1u8 && colour_in(text, "[") == 255u8
+    assert colour_in(text, "code") == 6u8 && colour_in(text, "500") == 3u8 && colour_in(text, "WARN") == 3u8
+    let long: str = "2026-01-01T12:00:00.123Z INFO took=12.5ms retry-count=2 done"
+    assert cmdblocks.line_tints(long)[0u64] == cmdblocks.Tint { start: 0u64, end: 24u64, colour: 4u8 }
+    assert colour_in(long, "INFO") == 2u8 && colour_in(long, "12.5") == 3u8 && colour_in(long, "5ms") == 255u8 && colour_in(long, "retry") == 6u8 && colour_in(long, "done") == 255u8
+}
+
+test "what is neither keeps its colour" {
+    assert cmdblocks.line_tints("$$ tail -f /var/log/service-123.log").is_empty()
+    assert cmdblocks.line_tints("total 48").is_empty()
+    assert cmdblocks.line_tints("42 results").is_empty()
+    assert cmdblocks.line_tints("").is_empty()
+    assert cmdblocks.line_tints("\"open").is_empty()
+    assert cmdblocks.line_tints("\"back\\").is_empty()
+}
+
+test "each file has the colours of its language, and prompts none" {
+    let p: cmdblocks.Painter = cmdblocks.Painter.new()
+    let lines: Vec<str> = ["user@host:~$$ cat main.py", "def hello(name):", "    return 'Hola, ñ'", "$$ cat schema.sql", "SELECT 23 FROM users;", "$$ echo 42", "42 results"]
+    let out: Vec<Vec<cmdblocks.Tint>> = p.paint(lines.view_of(), [], true)
+    assert out.len() == 7u64
+    for i in [0u64, 3u64, 5u64, 6u64] { assert out[i].is_empty() }
+    assert at(out[1u64].clone(), 0u64) == 5u8 && at(out[2u64].clone(), 13u64) == 2u8 && at(out[4u64].clone(), 0u64) == 5u8
+    // Nothing goes past its line nor cuts a letter.
+    for i in 0u64..7u64 { for one in out[i] { assert one.end <= lines[i].len() && lines[i].is_char_boundary(one.start) && lines[i].is_char_boundary(one.end) } }
+}
+
+test "the command may be above the view" {
+    let p: cmdblocks.Painter = cmdblocks.Painter.new()
+    let above: Vec<str> = ["some output", "$$ head config.py", "$$ cat other.sql"]
+    let shown: Vec<str> = ["return 42"]
+    assert cmdblocks.needs_above(shown[0u64])
+    assert at(p.paint(shown.view_of(), above.view_of(), false)[0u64].clone(), 0u64) == 5u8
+    assert p.paint(shown.view_of(), ["$$ ls"], false)[0u64].is_empty()
+}
+
+test "and is remembered once it is too far up" {
+    let p: cmdblocks.Painter = cmdblocks.Painter.new()
+    let first: Vec<str> = ["$$ cat config.py", "return 1"]
+    let _ = p.paint(first.view_of(), [], true)
+    let shown: Vec<str> = ["return 42"]
+    assert at(p.paint(shown.view_of(), ["return 41"], true)[0u64].clone(), 0u64) == 5u8
+    let after: Vec<str> = ["return 42", "$$"]
+    let _ = p.paint(after.view_of(), ["return 41"], true)
+    assert p.paint(shown.view_of(), ["return 41"], true)[0u64].is_empty()
+}
+
+test "markup is told by what it says" {
+    let p: cmdblocks.Painter = cmdblocks.Painter.new()
+    let shown: Vec<str> = ["<html><body>hello</body></html>"]
+    assert !p.paint(shown.view_of(), [], true)[0u64].is_empty()
+}
