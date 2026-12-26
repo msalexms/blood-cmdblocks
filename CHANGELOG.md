@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4
+
+For Blood 0.0.23. It does the same as 0.1.3, which is the one for Blood 0.0.19.
+
+## 0.1.3
+
+- A long line of output with many hyphens or quotes took up to two seconds to colour.
+
 ## 0.1.2
 
 For Blood 0.0.23. It does the same as 0.1.1, which is the one for Blood 0.0.19.

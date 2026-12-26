@@ -126,14 +126,20 @@ pub fn line_tints(text: str) -> Vec<Tint> {
     let line: str = text.trim()
     if !is_json(line) && !is_log(line) { return out }
     let i: u64 = 0u64
+    // What has been looked for in vain is not looked for again: a long line would take too long.
+    let unclosed: bool = false
+    let no_key: u64 = 0u64
     while i < text.len() {
         let b: u8 = text.byte(i)
         if b == '"' {
-            let end: u64 = string_end(text, i)
+            let end: u64 = if unclosed { 0u64 } else { string_end(text, i) }
             if end > 0u64 && end <= text.len() {
-                out.push(Tint { start: i, end, colour: if text[end..text.len()].trim_start().starts_with(":") { CYAN } else { GREEN } })
+                let next: u64 = end
+                while next < text.len() && (text.byte(next) == ' ' || text.byte(next) == '\t') { next += 1u64 }
+                out.push(Tint { start: i, end, colour: if next < text.len() && text.byte(next) == ':' { CYAN } else { GREEN } })
                 i = end
             } else {
+                unclosed = true
                 i += 1u64
             }
             continue
@@ -157,13 +163,14 @@ pub fn line_tints(text: str) -> Vec<Tint> {
             continue
         }
         // `key=`, also with dots and hyphens.
-        let key: u64 = i
+        let key: u64 = std.num.max(i, no_key)
         while key < text.len() && (is_word(text.byte(key)) || text.byte(key) == '.' || text.byte(key) == '-') { key += 1u64 }
         if key < text.len() && text.byte(key) == '=' {
             out.push(Tint { start: i, end: key + 1u64, colour: CYAN })
             i = key + 1u64
             continue
         }
+        no_key = key
         if is_digit(b) {
             let end: u64 = number_end(text, i)
             if end > 0u64 {

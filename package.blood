@@ -1,7 +1,7 @@
 /// Tells commands from their output in the lines of a terminal: space around them and colours for what they print.
 Package {
     name: "cmdblocks"
-    version: "0.1.2"
+    version: "0.1.4"
     src: "."
     deps: [Dep { name: "highlight", source: .Git { url: "https://github.com/msalexms/blood-highlight", tag: "v0.1.2" } }]
 }

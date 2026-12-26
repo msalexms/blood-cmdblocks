@@ -74,3 +74,17 @@ test "markup is told by what it says" {
     let shown: Vec<str> = ["<html><body>hello</body></html>"]
     assert !p.paint(shown.view_of(), [], true)[0u64].is_empty()
 }
+
+test "a long line doesn't take long" {
+    provide { std.sys.Host } {
+        for text in ["error ${"a-".repeat(9990)}", "{${"\\\"".repeat(9990)}", "{${"\"a\"".repeat(6600)}"] {
+            let t = std.sys.Clock.now()
+            let _ = cmdblocks.line_tints(text)
+            assert (std.sys.Clock.now() - t) / 1000000 < 50
+        }
+    }
+    let found = cmdblocks.line_tints("error a-b c-d=1 \"x\" : \"y")
+    let cyan: u64 = 0
+    for one in found { if one.colour == 6u8 { cyan += 1 } }
+    assert cyan == 2
+}

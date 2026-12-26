@@ -19,13 +19,13 @@ For terminals written in Blood. It works on the text of the screen, so it needs 
 
 ## Install
 
-Requires Blood 0.0.23. With Blood 0.0.19, use [`v0.1.1`](https://github.com/msalexms/blood-cmdblocks/tree/v0.1.1). Blood is pre-alpha, so expect this library to change with it.
+Requires Blood 0.0.23. With Blood 0.0.19, use [`v0.1.3`](https://github.com/msalexms/blood-cmdblocks/tree/v0.1.3). Blood is pre-alpha, so expect this library to change with it.
 
 In your `package.blood`:
 
 ```blood
 deps: [
-    Dep { name: "cmdblocks", source: .Git { url: "https://github.com/msalexms/blood-cmdblocks", tag: "v0.1.2" } }
+    Dep { name: "cmdblocks", source: .Git { url: "https://github.com/msalexms/blood-cmdblocks", tag: "v0.1.4" } }
 ]
 ```
 
