@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- A long line of output with many hyphens or quotes took up to two seconds to colour.
+
 ## 0.1.1
 
 - `Spacing`, `Row` and `Tint` have `Show`.

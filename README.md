@@ -25,7 +25,7 @@ In your `package.blood`:
 
 ```blood
 deps: [
-    Dep { name: "cmdblocks", source: .Git { url: "https://github.com/msalexms/blood-cmdblocks", tag: "v0.1.1" } }
+    Dep { name: "cmdblocks", source: .Git { url: "https://github.com/msalexms/blood-cmdblocks", tag: "v0.1.3" } }
 ]
 ```
 
