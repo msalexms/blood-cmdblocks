@@ -25,7 +25,8 @@ test "levels, times and fields of a log" {
     assert colour_in(text, "12") == 4u8 && colour_in(text, "ERROR") == 1u8 && colour_in(text, "[") == 255u8
     assert colour_in(text, "code") == 6u8 && colour_in(text, "500") == 3u8 && colour_in(text, "WARN") == 3u8
     let long: str = "2026-01-01T12:00:00.123Z INFO took=12.5ms retry-count=2 done"
-    assert cmdblocks.line_tints(long)[0u64] == cmdblocks.Tint { start: 0u64, end: 24u64, colour: 4u8 }
+    let first: cmdblocks.Tint = cmdblocks.line_tints(long)[0u64]
+    assert first.start == 0u64 && first.end == 24u64 && first.colour == 4u8 && first.code is .None
     assert colour_in(long, "INFO") == 2u8 && colour_in(long, "12.5") == 3u8 && colour_in(long, "5ms") == 255u8 && colour_in(long, "retry") == 6u8 && colour_in(long, "done") == 255u8
 }
 
@@ -87,4 +88,22 @@ test "a long line doesn't take long" {
     let cyan: u64 = 0
     for one in found { if one.colour == 6u8 { cyan += 1 } }
     assert cyan == 2
+}
+
+test "the user may want another language for a file" {
+    let p: cmdblocks.Painter = cmdblocks.Painter.new()
+    let shown: Vec<str> = ["$$ cat my.conf", "return 42"]
+    let rules: Vec<(str, str)> = [("*", "auto"), ("conf", "python")]
+    assert at(p.paint_with(shown.view_of(), [], true, rules.view_of())[1u64].clone(), 0u64) == 5u8
+    assert p.paint_with(["$$ cat a.py", "return 42"], [], true, [("py", "plain")])[1u64].is_empty()
+    // That of the whole name goes before that of the extension.
+    assert p.paint_with(["$$ cat A.py", "return 42"], [], true, [("py", "python"), ("a.py", "plain")])[1u64].is_empty()
+}
+
+test "code says what each piece is" {
+    let p: cmdblocks.Painter = cmdblocks.Painter.new()
+    let out: Vec<cmdblocks.Tint> = p.paint(["$$ cat a.py", "f(42)"], [], true)[1u64].clone()
+    let signs: u64 = 0u64
+    for one in out { if one.code is .Some(k) && k == .Punct { assert one.colour == cmdblocks.NO_COLOUR; signs += 1u64 } }
+    assert signs > 0u64
 }

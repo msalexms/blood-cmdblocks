@@ -1,13 +1,18 @@
 /// Colours for what commands print, from the 16 of the terminal.
 namespace cmdblocks
 
-/// `text[start..end]` goes in colour `colour` of the terminal, 0 to 15.
-@derive(Copy, Eq, Show)
+/// `text[start..end]` goes in colour `colour` of the terminal, 0 to 15, or [[cmdblocks.NO_COLOUR]].
+@derive(Copy, Eq)
 pub struct Tint {
     start: u64
     end: u64
     colour: u8
+    /// In the output of a command that shows a file, what it is, for a terminal with colours of its own for code.
+    code: Option<highlight.Kind>
 }
+
+/// The colour of the text: the signs of a language have it, and are only told apart by `code`.
+pub const NO_COLOUR: u8 = 255
 
 priv const RED: u8 = 1
 priv const GREEN: u8 = 2
@@ -136,7 +141,7 @@ pub fn line_tints(text: str) -> Vec<Tint> {
             if end > 0u64 && end <= text.len() {
                 let next: u64 = end
                 while next < text.len() && (text.byte(next) == ' ' || text.byte(next) == '\t') { next += 1u64 }
-                out.push(Tint { start: i, end, colour: if next < text.len() && text.byte(next) == ':' { CYAN } else { GREEN } })
+                out.push(Tint { start: i, end, colour: if next < text.len() && text.byte(next) == ':' { CYAN } else { GREEN }, code: .None })
                 i = end
             } else {
                 unclosed = true
@@ -148,7 +153,7 @@ pub fn line_tints(text: str) -> Vec<Tint> {
             if b == '-' && i + 1u64 < text.len() && is_digit(text.byte(i + 1u64)) {
                 let end: u64 = number_end(text, i)
                 if end > 0u64 {
-                    out.push(Tint { start: i, end, colour: YELLOW })
+                    out.push(Tint { start: i, end, colour: YELLOW, code: .None })
                     i = end
                     continue
                 }
@@ -158,7 +163,7 @@ pub fn line_tints(text: str) -> Vec<Tint> {
         }
         let time: u64 = time_end(text, i)
         if time > 0u64 {
-            out.push(Tint { start: i, end: time, colour: BLUE })
+            out.push(Tint { start: i, end: time, colour: BLUE, code: .None })
             i = time
             continue
         }
@@ -166,7 +171,7 @@ pub fn line_tints(text: str) -> Vec<Tint> {
         let key: u64 = std.num.max(i, no_key)
         while key < text.len() && (is_word(text.byte(key)) || text.byte(key) == '.' || text.byte(key) == '-') { key += 1u64 }
         if key < text.len() && text.byte(key) == '=' {
-            out.push(Tint { start: i, end: key + 1u64, colour: CYAN })
+            out.push(Tint { start: i, end: key + 1u64, colour: CYAN, code: .None })
             i = key + 1u64
             continue
         }
@@ -174,21 +179,22 @@ pub fn line_tints(text: str) -> Vec<Tint> {
         if is_digit(b) {
             let end: u64 = number_end(text, i)
             if end > 0u64 {
-                out.push(Tint { start: i, end, colour: YELLOW })
+                out.push(Tint { start: i, end, colour: YELLOW, code: .None })
                 i = end
                 continue
             }
         }
         let from: u64 = i
         while i < text.len() && is_word(text.byte(i)) { i += 1u64 }
-        if word_colour(text[from..i]) is .Some(colour) { out.push(Tint { start: from, end: i, colour }) }
+        if word_colour(text[from..i]) is .Some(colour) { out.push(Tint { start: from, end: i, colour, code: .None }) }
     }
     out
 }
 
 priv fn code_colour(kind: highlight.Kind) -> Option<u8> {
     match kind {
-        .Text | .Punct => .None,
+        .Text => .None,
+        .Punct => .Some(NO_COLOUR),
         .Comment => .Some(GREY),
         .String | .Ok => .Some(GREEN),
         .Number | .Heading | .Warn => .Some(YELLOW),
@@ -210,7 +216,32 @@ pub struct Painter {
 
 pub fn Painter.new() -> Painter { Painter { last_file: .None } }
 
-priv fn paint_block(lines: [str], from: u64, to: u64, file: Option<str>, mut out: Vec<Vec<Tint>>) {
+/// The language that `rules` give to a file: that of its whole name, of its extension or of `*`, the
+/// first one there is.
+priv fn chosen(rules: [(str, str)], file: str) -> Option<highlight.Lang> {
+    let name: str = lower(file)
+    let from: u64 = name.len()
+    for i in 0u64..name.len() { if name.byte(i) == '.' { from = i + 1u64 } }
+    let ends: str = name[from..name.len()].clone()
+    let dotted: bool = name.contains(".")
+    for turn in 0u64..3u64 {
+        for one in rules {
+            if turn == 0u64 && one.0 == name || turn == 1u64 && dotted && one.0 == ends || turn == 2u64 && one.0 == "*" { return language(one.1) }
+        }
+    }
+    .None
+}
+
+priv fn language(id: str) -> Option<highlight.Lang> {
+    let all: [highlight.Lang; 24] = [
+        .Rust, .Python, .JavaScript, .Json, .Toml, .Yaml, .Shell, .Ini, .Nginx, .Markdown, .Html, .Css,
+        .Go, .C, .Java, .Php, .Sql, .Lua, .Dockerfile, .Make, .Blood, .Generic, .Log, .Plain,
+    ]
+    for l in all { if l.id() == id { return .Some(l) } }
+    .None
+}
+
+priv fn paint_block(lines: [str], from: u64, to: u64, file: Option<str>, rules: [(str, str)], mut out: Vec<Vec<Tint>>) {
     if from >= to { return }
     let content: str = ""
     for i in from..to {
@@ -220,7 +251,9 @@ priv fn paint_block(lines: [str], from: u64, to: u64, file: Option<str>, mut out
         content.push("\n")
     }
     let named: bool = file is .Some(_)
-    let lang: highlight.Lang = highlight.detect(file ?? "", content)
+    let asked: Option<highlight.Lang> = chosen(rules, file ?? "")
+    let lang: highlight.Lang = asked ?? highlight.detect(file ?? "", content)
+    if lang == .Plain && asked is .Some(_) { return }
     let by_line: bool = match lang {
         .Log | .Plain => true,
         .Generic | .Json => !named,
@@ -236,7 +269,7 @@ priv fn paint_block(lines: [str], from: u64, to: u64, file: Option<str>, mut out
         let (spans, next) = highlight.line(lang, lines[i], state)
         state = next
         let tints: Vec<Tint> = []
-        for one in spans { if code_colour(one.kind) is .Some(colour) { tints.push(Tint { start: one.start, end: one.end, colour }) } }
+        for one in spans { if code_colour(one.kind) is .Some(colour) { tints.push(Tint { start: one.start, end: one.end, colour, code: .Some(one.kind) }) } }
         out[i] = tints
     }
 }
@@ -248,7 +281,12 @@ pub fn needs_above(first: str) -> bool { boundary(first) is .Output }
 /// `above` are the lines before them, the nearest first (a few hundred at most; see
 /// [[cmdblocks.needs_above]]), to find the command they come from. `at_end` says that the view is
 /// not scrolled back. Prompts and commands get none.
-pub fn Painter.paint(mut p: Painter, lines: [str], above: [str], at_end: bool) -> Vec<Vec<Tint>> {
+pub fn Painter.paint(mut p: Painter, lines: [str], above: [str], at_end: bool) -> Vec<Vec<Tint>> { p.paint_with(lines, above, at_end, []) }
+
+/// As [[cmdblocks.Painter.paint]], with the languages that the user wants for some files: the name, the
+/// extension or `*`, in lower case, and the [[highlight.Lang.id]] of the language; `auto`, or any other
+/// word, to tell it from the file.
+pub fn Painter.paint_with(mut p: Painter, lines: [str], above: [str], at_end: bool, rules: [(str, str)]) -> Vec<Vec<Tint>> {
     let out: Vec<Vec<Tint>> = []
     for _ in 0u64..lines.len { out.push([]) }
     if lines.len == 0u64 { return out }
@@ -273,18 +311,18 @@ pub fn Painter.paint(mut p: Painter, lines: [str], above: [str], at_end: bool) -
         match boundary(lines[i]) {
             .Output => {}
             .Prompt => {
-                paint_block(lines, start, i, file, mut out)
+                paint_block(lines, start, i, file, rules, mut out)
                 file = .None
                 start = i + 1u64
             }
             .Viewer(name) => {
-                paint_block(lines, start, i, file, mut out)
+                paint_block(lines, start, i, file, rules, mut out)
                 file = .Some(name.clone())
                 start = i + 1u64
             }
         }
     }
-    paint_block(lines, start, lines.len, file, mut out)
+    paint_block(lines, start, lines.len, file, rules, mut out)
     if at_end { p.last_file = file }
     out
 }

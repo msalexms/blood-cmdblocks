@@ -25,7 +25,7 @@ In your `package.blood`:
 
 ```blood
 deps: [
-    Dep { name: "cmdblocks", source: .Git { url: "https://github.com/msalexms/blood-cmdblocks", tag: "v0.1.4" } }
+    Dep { name: "cmdblocks", source: .Git { url: "https://github.com/msalexms/blood-cmdblocks", tag: "v0.2.0" } }
 ]
 ```
 
@@ -44,7 +44,7 @@ let clicked = cmdblocks.row_at(at.view_of(), line_of_the_pointer)
 // The colours of each line.
 let painter = cmdblocks.Painter.new()       // one per terminal
 let tints = painter.paint(lines.view_of(), lines_above.view_of(), true)
-for one in tints[0] { /* lines[0][one.start..one.end] in colour one.colour, 0 to 15 */ }
+for one in tints[0] { /* lines[0][one.start..one.end] in colour one.colour: 0 to 15, or NO_COLOUR */ }
 ```
 
 ## API
@@ -58,10 +58,11 @@ for one in tints[0] { /* lines[0][one.start..one.end] in colour one.colour, 0 to
 | `boundary(line)` | `Viewer(file)`, `Prompt` or `Output` |
 | `viewer_file(command)` | The name of the file that a command shows |
 | `Painter.new()`, `Painter.paint(lines, above, at_end)` | The colours of the lines on the screen |
+| `Painter.paint_with(..., rules)` | The same, with the languages that the user wants for some files |
 | `needs_above(first)` | Whether `paint` needs the lines above the view |
 | `line_tints(line)` | The colours of one line of JSON or of a log |
 
-Lines go in joined when they wrap. `Tint` positions are bytes.
+Lines go in joined when they wrap. `Tint` positions are bytes. For the output of `cat` and the like, `Tint.code` is the `highlight.Kind` of the piece.
 
 ## Platforms
 

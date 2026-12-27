@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- `Painter.paint_with` takes the languages that the user wants for some files.
+- `Tint.code` says what a piece of code is, for a terminal with colours of its own for it. `Tint` has no `Show` any more.
+- The signs of a language get a `Tint` too, with `NO_COLOUR`.
+
 ## 0.1.4
 
 For Blood 0.0.23. It does the same as 0.1.3, which is the one for Blood 0.0.19.
