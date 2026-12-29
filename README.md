@@ -44,7 +44,9 @@ let clicked = cmdblocks.row_at(at.view_of(), line_of_the_pointer)
 // The colours of each line.
 let painter = cmdblocks.Painter.new()       // one per terminal
 let tints = painter.paint(lines.view_of(), lines_above.view_of(), true)
-for one in tints[0] { /* lines[0][one.start..one.end] in colour one.colour: 0 to 15, or NO_COLOUR */ }
+for one in tints[0] {
+    // lines[0][one.start..one.end] in colour one.colour: 0 to 15, or NO_COLOUR
+}
 ```
 
 ## API
